@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Revelador Analógico</title>
+<style>
+  :root {
+    --bg: #14110f;
+    --panel: #1e1a17;
+    --panel2: #27221e;
+    --line: #3a332d;
+    --text: #efe6da;
+    --muted: #a3978a;
+    --accent: #e8a13a;
+    --accent2: #c4512f;
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  body { min-height: 100vh; }
+  header { display: flex; align-items: center; gap: 12px; padding: 14px 18px;
+    border-bottom: 1px solid var(--line); background: #100d0b; position: sticky; top: 0; z-index: 5; }
+  .logo { width: 30px; height: 30px; border-radius: 50%;
+    background: radial-gradient(circle at 50% 50%, #100d0b 0 28%, var(--accent) 29% 40%, #100d0b 41% 52%, var(--accent2) 53% 64%, #100d0b 65%);
+    flex: none; }
+  header h1 { font-size: 17px; margin: 0; letter-spacing: .5px; font-weight: 650; }
+  header .sub { color: var(--muted); font-size: 12px; }
+  header .spacer { flex: 1; }
+  button, .btn { font: inherit; color: var(--text); background: var(--panel2); border: 1px solid var(--line);
+    border-radius: 10px; padding: 9px 14px; cursor: pointer; font-size: 14px; white-space: nowrap; }
+  button:hover, .btn:hover { border-color: #5a4f45; }
+  button.primary { background: var(--accent); color: #1a1208; border-color: var(--accent); font-weight: 650; }
+  button.primary:hover { filter: brightness(1.07); }
+  button:disabled { opacity: .45; cursor: default; }
+  main { display: grid; grid-template-columns: 1fr 340px; gap: 0; min-height: calc(100vh - 59px); }
+  .stage { display: flex; flex-direction: column; min-width: 0; padding: 16px; gap: 12px;
+    height: calc(100vh - 59px); position: sticky; top: 59px; }
+  .viewer { position: relative; flex: 1; min-height: 0; background: #0c0a09; border: 1px solid var(--line);
+    border-radius: var(--radius); display: flex; align-items: center; justify-content: center; overflow: hidden;
+    user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+  .viewer canvas { max-width: 100%; max-height: 100%; width: auto; height: auto; display: block; }
+  .viewer .badge { position: absolute; top: 10px; left: 10px; background: rgba(0,0,0,.6); color: var(--text);
+    font-size: 12px; padding: 4px 9px; border-radius: 20px; pointer-events: none; }
+  .viewer .hint { position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,.6);
+    font-size: 12px; padding: 4px 10px; border-radius: 20px; color: var(--muted); pointer-events: none; white-space: nowrap; }
+  .empty { text-align: center; padding: 30px; color: var(--muted); }
+  .empty h2 { color: var(--text); font-weight: 600; margin: 0 0 8px; font-size: 20px; }
+  .empty p { margin: 0 0 18px; font-size: 14px; line-height: 1.5; }
+  .viewer.drag { border-color: var(--accent); background: #1a140d; }
+  .strip { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; min-height: 0; }
+  .thumb { position: relative; flex: none; width: 76px; height: 76px; border-radius: 9px; overflow: hidden;
+    border: 2px solid transparent; cursor: pointer; background: #0c0a09; }
+  .thumb.active { border-color: var(--accent); }
+  .thumb canvas { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .thumb .x { position: absolute; top: 3px; right: 3px; width: 20px; height: 20px; border-radius: 50%; padding: 0;
+    font-size: 13px; line-height: 18px; background: rgba(0,0,0,.65); border: none; }
+  .thumb .own { position: absolute; bottom: 3px; left: 3px; font-size: 10px; background: var(--accent2);
+    padding: 1px 5px; border-radius: 6px; }
+  .thumb.add { display: flex; align-items: center; justify-content: center; font-size: 30px; color: var(--muted);
+    border: 2px dashed var(--line); }
+  aside { background: var(--panel); border-left: 1px solid var(--line); padding: 16px; overflow-y: auto;
+    max-height: calc(100vh - 59px); position: sticky; top: 59px; }
+  section { margin-bottom: 22px; }
+  section h3 { font-size: 12px; text-transform: uppercase; letter-spacing: 1.2px; color: var(--muted);
+    margin: 0 0 10px; font-weight: 600; }
+  .presets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .preset { background: none; border: 2px solid transparent; padding: 0; border-radius: 9px; overflow: hidden;
+    text-align: left; }
+  .preset.active { border-color: var(--accent); }
+  .preset canvas { width: 100%; aspect-ratio: 1; display: block; background: #0c0a09; object-fit: cover; }
+  .preset span { display: block; font-size: 11px; padding: 5px 6px; background: var(--panel2); line-height: 1.2;
+    white-space: normal; min-height: 36px; }
+  .row { margin-bottom: 12px; }
+  .row label { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 4px; }
+  .row label output { color: var(--muted); font-variant-numeric: tabular-nums; }
+  input[type=range] { width: 100%; accent-color: var(--accent); height: 22px; }
+  .toggle { display: flex; align-items: flex-start; gap: 10px; font-size: 13px; line-height: 1.4; margin-bottom: 10px; cursor: pointer; }
+  .toggle input { accent-color: var(--accent); width: 18px; height: 18px; margin: 0; flex: none; }
+  .toggle small { color: var(--muted); display: block; }
+  .btnrow { display: flex; gap: 8px; flex-wrap: wrap; }
+  .btnrow > * { flex: 1; }
+  select { font: inherit; font-size: 14px; width: 100%; background: var(--panel2); color: var(--text);
+    border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
+  .field { margin-bottom: 10px; }
+  .field > span { display: block; font-size: 13px; margin-bottom: 4px; }
+  .progress { height: 6px; background: var(--panel2); border-radius: 4px; overflow: hidden; margin-top: 10px; display: none; }
+  .progress div { height: 100%; width: 0; background: var(--accent); transition: width .15s; }
+  .status { font-size: 12px; color: var(--muted); margin-top: 6px; min-height: 16px; }
+  .mystyles { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .chip { font-size: 12px; padding: 5px 9px; border-radius: 20px; display: inline-flex; gap: 6px; align-items: center; }
+  .chip b { font-weight: 400; color: var(--muted); }
+  footer { color: var(--muted); font-size: 11px; text-align: center; padding: 10px 0 0; line-height: 1.5; }
+  .hidden { display: none !important; }
+  @media (max-width: 860px) {
+    main { grid-template-columns: 1fr; }
+    aside { position: static; max-height: none; border-left: none; border-top: 1px solid var(--line); }
+    .viewer { min-height: 0; height: 52vh; flex: none; }
+    header .sub { display: none; }
+    .stage { padding: 10px; height: auto; position: static; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo" aria-hidden="true"></div>
+  <div>
+    <h1>Revelador Analógico</h1>
+    <div class="sub">Looks de película para tus fotos · todo se procesa en tu dispositivo</div>
+  </div>
+  <div class="spacer"></div>
+  <button id="addBtn" class="primary">+ Fotos</button>
+  <input id="fileInput" type="file" accept="image/*" multiple class="hidden">
+</header>
+
+<main>
+  <div class="stage">
+    <div id="viewer" class="viewer">
+      <div id="empty" class="empty">
+        <h2>Revela tus fotos como en los viejos tiempos</h2>
+        <p>Agrega una o varias fotos (también puedes arrastrarlas aquí).<br>Elige un estilo de película y descárgalas todas juntas.</p>
+        <button class="primary" id="emptyAdd">Elegir fotos</button>
+      </div>
+      <canvas id="view" class="hidden"></canvas>
+      <div id="badge" class="badge hidden"></div>
+      <div id="hint" class="hint hidden">Mantén presionada la foto para ver el original</div>
+    </div>
+    <div id="strip" class="strip"></div>
+  </div>
+
+  <aside>
+    <section>
+      <h3>Estilo de película</h3>
+      <div id="presets" class="presets"></div>
+    </section>
+
+    <section>
+      <h3>Ajustes</h3>
+      <div id="sliders"></div>
+      <div class="btnrow">
+        <button id="resetBtn">Restablecer</button>
+        <button id="saveStyleBtn">Guardar mi estilo</button>
+      </div>
+      <div id="nameRow" class="btnrow hidden" style="margin-top:8px">
+        <input id="styleName" type="text" maxlength="30" aria-label="Nombre del estilo"
+          style="flex:2;font:inherit;font-size:16px;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-width:0">
+        <button id="styleOk" class="primary">Guardar</button>
+      </div>
+      <div id="myStyles" class="mystyles"></div>
+    </section>
+
+    <section>
+      <h3>Edición por lotes</h3>
+      <label class="toggle"><input type="checkbox" id="syncAll" checked>
+        <span>Mismos ajustes para todas las fotos<small>Desactívalo para ajustar cada foto por separado.</small></span></label>
+      <div class="btnrow">
+        <button id="applyAllBtn">Aplicar estos ajustes a todas</button>
+      </div>
+    </section>
+
+    <section>
+      <h3>Exportar</h3>
+      <div class="field"><span>Tamaño</span>
+        <select id="sizeSel">
+          <option value="0">Original (máxima calidad)</option>
+          <option value="4000">Grande · 4000 px</option>
+          <option value="2048" selected>Mediano · 2048 px (ideal para WhatsApp)</option>
+          <option value="1280">Pequeño · 1280 px</option>
+        </select></div>
+      <div class="field"><span>Calidad JPG</span>
+        <select id="qualSel">
+          <option value="0.95">Alta (95%)</option>
+          <option value="0.9" selected>Normal (90%)</option>
+          <option value="0.8">Liviana (80%)</option>
+        </select></div>
+      <div class="btnrow">
+        <button id="dlOneBtn" disabled>Descargar esta</button>
+        <button id="dlAllBtn" class="primary" disabled>Descargar todas (ZIP)</button>
+      </div>
+      <div class="btnrow" style="margin-top:8px">
+        <button id="shareBtn" class="hidden" disabled>Compartir todas…</button>
+      </div>
+      <div id="progress" class="progress"><div></div></div>
+      <div id="status" class="status"></div>
+    </section>
+    <footer>Tus fotos no se suben a ningún servidor.<br>Revelador Analógico · hecho por veneciacode</footer>
+  </aside>
+</main>
+
+<script>
+"use strict";
+/* ============================================================
+   Revelador Analógico — emulación de película y edición por lotes
+   Todo el procesamiento ocurre en el navegador (canvas 2D).
+   ============================================================ */
+
+// ---------- Estilos de película (curvas originales) ----------
+// Cada curva es una lista de puntos [entrada, salida] en 0..255.
+const PRESETS = [
+  { id: "none", name: "Original", curves: {}, sat: 1 },
+  { id: "calido", name: "Retrato cálido", sat: 0.88, grain: 18,
+    curves: { rgb: [[0,14],[64,72],[128,135],[192,196],[255,248]], r: [[0,0],[128,136],[255,255]],
+              b: [[0,6],[128,120],[255,238]] },
+    split: { sh: [6,2,-4], hi: [10,5,-8] } },
+  { id: "vivida", name: "Diapositiva vívida", sat: 1.35, grain: 10,
+    curves: { rgb: [[0,0],[58,44],[128,128],[192,208],[255,255]], b: [[0,6],[255,255]] } },
+  { id: "fresco", name: "Verde fresco", sat: 0.92, grain: 16,
+    curves: { rgb: [[0,10],[70,66],[128,128],[190,196],[255,246]], r: [[0,0],[128,122],[255,252]],
+              g: [[0,8],[128,133],[255,250]], b: [[0,14],[128,126],[255,236]] },
+    split: { sh: [-4,6,4], hi: [4,4,-4] } },
+  { id: "cine", name: "Cine nocturno", sat: 1.05, grain: 14,
+    curves: { rgb: [[0,8],[64,54],[128,128],[196,206],[255,250]] },
+    split: { sh: [-14,4,16], hi: [16,6,-12] } },
+  { id: "setenta", name: "Desvanecido 70s", sat: 0.78, grain: 24,
+    curves: { rgb: [[0,32],[128,136],[255,232]], r: [[0,10],[255,255]], b: [[0,0],[128,110],[255,212]] } },
+  { id: "instant", name: "Instantánea", sat: 0.85, grain: 12,
+    curves: { rgb: [[0,30],[100,106],[200,212],[255,242]], r: [[0,6],[255,250]], b: [[0,24],[128,128],[255,224]] },
+    split: { sh: [-6,2,10], hi: [8,4,-4] } },
+  { id: "cruzado", name: "Proceso cruzado", sat: 1.15, grain: 16,
+    curves: { r: [[0,0],[64,46],[192,216],[255,255]], g: [[0,0],[64,56],[192,206],[255,250]],
+              b: [[0,42],[128,120],[255,198]] } },
+  { id: "byn", name: "B&N clásico", sat: 1, grain: 32, bw: [0.30, 0.59, 0.11],
+    curves: { rgb: [[0,6],[60,44],[128,128],[195,212],[255,250]] } },
+  { id: "bynsuave", name: "B&N suave", sat: 1, grain: 22, bw: [0.36, 0.50, 0.14],
+    curves: { rgb: [[0,26],[128,132],[255,238]] } },
+  { id: "sepia", name: "Sepia", sat: 1, grain: 22, bw: [0.33, 0.55, 0.12],
+    curves: { rgb: [[0,18],[128,130],[255,240]] }, split: { sh: [22,8,-14], hi: [18,10,-10] } },
+];
+
+// ---------- Ajustes ----------
+const SLIDERS = [
+  { key: "intensity", label: "Intensidad del estilo", min: 0, max: 100, def: 100, unit: "%" },
+  { key: "exposure", label: "Exposición", min: -100, max: 100, def: 0 },
+  { key: "contrast", label: "Contraste", min: -100, max: 100, def: 0 },
+  { key: "saturation", label: "Saturación", min: -100, max: 100, def: 0 },
+  { key: "warmth", label: "Temperatura", min: -100, max: 100, def: 0 },
+  { key: "fade", label: "Desvanecido", min: 0, max: 100, def: 0 },
+  { key: "grain", label: "Grano", min: 0, max: 100, def: 0 },
+  { key: "grainSize", label: "Tamaño del grano", min: 1, max: 5, def: 2, step: 0.5 },
+  { key: "vignette", label: "Viñeta", min: 0, max: 100, def: 20 },
+];
+function defaultSettings(presetId = "none") {
+  const s = { preset: presetId };
+  SLIDERS.forEach(d => s[d.key] = d.def);
+  const p = PRESETS.find(p => p.id === presetId);
+  if (p && p.grain != null) s.grain = p.grain;
+  if (presetId === "none") s.vignette = 0;
+  return s;
+}
+
+// ---------- Curvas: interpolación cúbica monótona ----------
+function buildCurve(points) {
+  const lut = new Float32Array(256);
+  if (!points || points.length < 2) { for (let i = 0; i < 256; i++) lut[i] = i; return lut; }
+  const n = points.length, xs = points.map(p => p[0]), ys = points.map(p => p[1]);
+  const d = [], m = new Array(n);
+  for (let i = 0; i < n - 1; i++) d.push((ys[i+1] - ys[i]) / (xs[i+1] - xs[i]));
+  m[0] = d[0]; m[n-1] = d[n-2];
+  for (let i = 1; i < n - 1; i++) m[i] = (d[i-1] * d[i] <= 0) ? 0 : (d[i-1] + d[i]) / 2;
+  for (let i = 0; i < n - 1; i++) {
+    if (d[i] === 0) { m[i] = 0; m[i+1] = 0; continue; }
+    const a = m[i] / d[i], b = m[i+1] / d[i], h = a*a + b*b;
+    if (h > 9) { const t = 3 / Math.sqrt(h); m[i] = t*a*d[i]; m[i+1] = t*b*d[i]; }
+  }
+  let seg = 0;
+  for (let x = 0; x < 256; x++) {
+    while (seg < n - 2 && x > xs[seg+1]) seg++;
+    const x0 = xs[seg], x1 = xs[seg+1], hh = x1 - x0;
+    const t = Math.min(1, Math.max(0, (x - x0) / hh)), t2 = t*t, t3 = t2*t;
+    const v = (2*t3 - 3*t2 + 1) * ys[seg] + (t3 - 2*t2 + t) * hh * m[seg]
+            + (-2*t3 + 3*t2) * ys[seg+1] + (t3 - t2) * hh * m[seg+1];
+    lut[x] = Math.min(255, Math.max(0, v));
+  }
+  return lut;
+}
+const curveCache = new Map();
+function presetLuts(p) {
+  if (curveCache.has(p.id)) return curveCache.get(p.id);
+  const rgb = buildCurve(p.curves.rgb), ch = ["r","g","b"].map(c => buildCurve(p.curves[c]));
+  const luts = ch.map(l => { const o = new Uint8ClampedArray(256);
+    for (let i = 0; i < 256; i++) o[i] = l[Math.round(rgb[i])]; return o; });
+  curveCache.set(p.id, luts);
+  return luts;
+}
+
+// ---------- Ruido determinista para el grano ----------
+function mulberry32(a) { return function() { a |= 0; a = a + 0x6D2B79F5 | 0;
+  let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+  return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function makeGrain(w, h, sizePx, seed) {
+  const gw = Math.max(1, Math.ceil(w / sizePx)), gh = Math.max(1, Math.ceil(h / sizePx));
+  const c = document.createElement("canvas"); c.width = gw; c.height = gh;
+  const x = c.getContext("2d"), id = x.createImageData(gw, gh), rnd = mulberry32(seed);
+  for (let i = 0; i < id.data.length; i += 4) {
+    const v = 128 + ((rnd() + rnd() + rnd()) / 3 - 0.5) * 2 * 160;
+    id.data[i] = id.data[i+1] = id.data[i+2] = v; id.data[i+3] = 255;
+  }
+  x.putImageData(id, 0, 0);
+  const big = document.createElement("canvas"); big.width = w; big.height = h;
+  const bx = big.getContext("2d"); bx.imageSmoothingEnabled = true; bx.imageSmoothingQuality = "high";
+  bx.drawImage(c, 0, 0, w, h);
+  const out = bx.getImageData(0, 0, w, h).data;
+  big.width = big.height = 0; c.width = c.height = 0;
+  return out;
+}
+
+// ---------- Motor de revelado ----------
+function develop(imageData, s, seed = 7) {
+  const { data, width: w, height: h } = imageData;
+  const p = PRESETS.find(p => p.id === s.preset) || PRESETS[0];
+  const [lr, lg, lb] = presetLuts(p);
+  const amt = s.intensity / 100;
+  const expMul = Math.pow(2, s.exposure / 100 * 1.5);
+  const warm = s.warmth / 100 * 28;
+  const userSat = 1 + s.saturation / 100;
+  const pSat = p.sat == null ? 1 : p.sat;
+  const sat = (1 + (pSat - 1) * amt) * userSat;
+  const bw = p.bw;
+  const sh = p.split ? p.split.sh : null, hi = p.split ? p.split.hi : null;
+  // LUT final: contraste + desvanecido
+  const c = s.contrast / 100, k = c >= 0 ? 1 + c * 1.2 : 1 + c * 0.8;
+  const fade = s.fade / 100 * 70;
+  const post = new Uint8ClampedArray(256);
+  for (let i = 0; i < 256; i++) { const v = (i - 128) * k + 128; post[i] = fade + Math.min(255, Math.max(0, v)) * (255 - fade) / 255; }
+  // Viñeta
+  const vig = s.vignette / 100, cx = w / 2, cy = h / 2, maxR2 = cx*cx + cy*cy;
+  // Grano: tamaño relativo al encuadre para que se vea igual en la vista previa y en la exportación
+  const grainAmt = s.grain / 100 * 60;
+  const grain = grainAmt > 0 ? makeGrain(w, h, Math.max(1, s.grainSize * Math.max(w, h) / 2000), seed) : null;
+
+  for (let y = 0; y < h; y++) {
+    const dy = (y - cy), dy2 = dy * dy;
+    let i = y * w * 4;
+    for (let x = 0; x < w; x++, i += 4) {
+      const r0 = data[i], g0 = data[i+1], b0 = data[i+2];
+      let r = r0 * expMul + warm, g = g0 * expMul + warm * 0.15, b = b0 * expMul - warm;
+      r = r < 0 ? 0 : r > 255 ? 255 : r; g = g < 0 ? 0 : g > 255 ? 255 : g; b = b < 0 ? 0 : b > 255 ? 255 : b;
+      // Curvas del estilo
+      let pr = lr[r | 0], pg = lg[g | 0], pb = lb[b | 0];
+      if (bw) { const l = pr * bw[0] + pg * bw[1] + pb * bw[2]; pr = pg = pb = l; }
+      if (sh) { const l = (pr*0.299 + pg*0.587 + pb*0.114) / 255, ws = (1-l)*(1-l), wh = l*l;
+        pr += sh[0]*ws + hi[0]*wh; pg += sh[1]*ws + hi[1]*wh; pb += sh[2]*ws + hi[2]*wh; }
+      // Mezcla con la intensidad del estilo
+      if (amt < 1) { pr = r + (pr - r) * amt; pg = g + (pg - g) * amt; pb = b + (pb - b) * amt; }
+      // Saturación
+      if (sat !== 1) { const l = pr*0.299 + pg*0.587 + pb*0.114;
+        pr = l + (pr - l) * sat; pg = l + (pg - l) * sat; pb = l + (pb - l) * sat; }
+      pr = post[pr < 0 ? 0 : pr > 255 ? 255 : pr | 0];
+      pg = post[pg < 0 ? 0 : pg > 255 ? 255 : pg | 0];
+      pb = post[pb < 0 ? 0 : pb > 255 ? 255 : pb | 0];
+      if (vig > 0) { const dx = x - cx, d = (dx*dx + dy2) / maxR2, f = 1 - vig * 0.75 * d * d * (3 - 2 * Math.sqrt(d));
+        pr *= f; pg *= f; pb *= f; }
+      if (grain) { const l = (pr*0.299 + pg*0.587 + pb*0.114) / 255,
+        n = (grain[i] - 128) / 128 * grainAmt * (0.35 + 2.6 * l * (1 - l));
+        pr += n; pg += n; pb += n; }
+      data[i] = pr; data[i+1] = pg; data[i+2] = pb;
+    }
+  }
+  return imageData;
+}
+
+// ---------- Estado ----------
+const state = { images: [], current: -1, sync: true, global: defaultSettings("calido"), showOriginal: false };
+let idSeq = 1;
+const $ = id => document.getElementById(id);
+const PREVIEW_MAX = 1400;
+
+function store(key, val) { try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {} }
+function load(key, fallback) { try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : fallback; } catch (e) { return fallback; } }
+state.global = Object.assign(defaultSettings("calido"), load("ra_settings", {}));
+let myStyles = load("ra_mystyles", []);
+
+function settingsFor(img) { return state.sync || !img ? state.global : img.settings; }
+function cur() { return state.images[state.current]; }
+
+// ---------- Carga de imágenes ----------
+function loadImageFromFile(file) {
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(file), im = new Image();
+    im.onload = () => res({ im, url }); im.onerror = () => { URL.revokeObjectURL(url); rej(new Error("No se pudo leer " + file.name)); };
+    im.src = url;
+  });
+}
+function scaledCanvas(src, maxSide) {
+  const w0 = src.naturalWidth || src.width, h0 = src.naturalHeight || src.height;
+  const sc = maxSide ? Math.min(1, maxSide / Math.max(w0, h0)) : 1;
+  const c = document.createElement("canvas");
+  c.width = Math.max(1, Math.round(w0 * sc)); c.height = Math.max(1, Math.round(h0 * sc));
+  const x = c.getContext("2d"); x.imageSmoothingQuality = "high"; x.drawImage(src, 0, 0, c.width, c.height);
+  return c;
+}
+async function addFiles(files) {
+  const list = [...files].filter(f => f.type.startsWith("image/") || /\.(jpe?g|png|webp|heic|avif)$/i.test(f.name));
+  if (!list.length) return;
+  setStatus("Cargando " + list.length + (list.length > 1 ? " fotos…" : " foto…"));
+  for (const file of list) {
+    try {
+      const { im, url } = await loadImageFromFile(file);
+      const preview = scaledCanvas(im, PREVIEW_MAX), small = scaledCanvas(im, 220);
+      state.images.push({ id: idSeq++, file, url, name: file.name.replace(/\.[^.]+$/, ""),
+        w: im.naturalWidth, h: im.naturalHeight, preview, small, settings: { ...state.global } });
+      if (state.current < 0) state.current = 0;
+      renderStrip();
+    } catch (e) { setStatus(e.message); }
+  }
+  setStatus(state.images.length + (state.images.length === 1 ? " foto lista" : " fotos listas"));
+  refreshAll();
+}
+
+// ---------- Render ----------
+let rafPending = false;
+function scheduleRender() { if (rafPending) return; rafPending = true; requestAnimationFrame(() => { rafPending = false; renderView(); }); }
+function renderView() {
+  const img = cur(), view = $("view");
+  const has = !!img;
+  $("empty").classList.toggle("hidden", has); view.classList.toggle("hidden", !has);
+  $("badge").classList.toggle("hidden", !has); $("hint").classList.toggle("hidden", !has);
+  $("dlOneBtn").disabled = !has; $("dlAllBtn").disabled = !has; $("shareBtn").disabled = !has;
+  if (!has) return;
+  view.width = img.preview.width; view.height = img.preview.height;
+  const x = view.getContext("2d");
+  x.drawImage(img.preview, 0, 0);
+  const s = settingsFor(img);
+  if (!state.showOriginal) { const d = x.getImageData(0, 0, view.width, view.height); develop(d, s, img.id); x.putImageData(d, 0, 0); }
+  const pname = (PRESETS.find(p => p.id === s.preset) || PRESETS[0]).name;
+  $("badge").textContent = state.showOriginal ? "Original" : pname + (state.images.length > 1 ? "  ·  " + (state.current + 1) + "/" + state.images.length : "");
+}
+function renderThumb(img, canvas) {
+  canvas.width = img.small.width; canvas.height = img.small.height;
+  const x = canvas.getContext("2d"); x.drawImage(img.small, 0, 0);
+  const d = x.getImageData(0, 0, canvas.width, canvas.height); develop(d, settingsFor(img), img.id); x.putImageData(d, 0, 0);
+}
+function renderStrip() {
+  const strip = $("strip"); strip.innerHTML = "";
+  state.images.forEach((img, i) => {
+    const t = document.createElement("div"); t.className = "thumb" + (i === state.current ? " active" : "");
+    const c = document.createElement("canvas"); renderThumb(img, c); t.appendChild(c);
+    if (!state.sync) { const o = document.createElement("span"); o.className = "own";
+      o.textContent = (PRESETS.find(p => p.id === img.settings.preset) || PRESETS[0]).name.split(" ")[0]; t.appendChild(o); }
+    const x = document.createElement("button"); x.className = "x"; x.textContent = "×"; x.title = "Quitar";
+    x.onclick = e => { e.stopPropagation(); removeImage(i); };
+    t.appendChild(x);
+    t.onclick = () => { state.current = i; refreshAll(); };
+    strip.appendChild(t);
+  });
+  if (state.images.length) { const a = document.createElement("div"); a.className = "thumb add"; a.textContent = "+";
+    a.title = "Agregar fotos"; a.onclick = () => $("fileInput").click(); strip.appendChild(a); }
+}
+function removeImage(i) {
+  URL.revokeObjectURL(state.images[i].url);
+  state.images.splice(i, 1);
+  if (state.current >= state.images.length) state.current = state.images.length - 1;
+  refreshAll();
+}
+function renderPresets() {
+  const box = $("presets"), img = cur(), s = settingsFor(img);
+  box.innerHTML = "";
+  PRESETS.forEach(p => {
+    const b = document.createElement("button"); b.className = "preset" + (s.preset === p.id ? " active" : "");
+    const c = document.createElement("canvas");
+    if (img) { c.width = img.small.width; c.height = img.small.height; const x = c.getContext("2d"); x.drawImage(img.small, 0, 0);
+      const d = x.getImageData(0, 0, c.width, c.height);
+      develop(d, Object.assign(defaultSettings(p.id), { vignette: 15 }), img.id); x.putImageData(d, 0, 0); }
+    else { c.width = 60; c.height = 60; const x = c.getContext("2d"); const gr = x.createLinearGradient(0, 0, 60, 60);
+      gr.addColorStop(0, "#d9925b"); gr.addColorStop(.5, "#6f8f7a"); gr.addColorStop(1, "#2f3f5c"); x.fillStyle = gr; x.fillRect(0, 0, 60, 60);
+      const d = x.getImageData(0, 0, 60, 60); develop(d, Object.assign(defaultSettings(p.id), { grain: 0 })); x.putImageData(d, 0, 0); }
+    const sp = document.createElement("span"); sp.textContent = p.name;
+    b.append(c, sp);
+    b.onclick = () => choosePreset(p.id);
+    box.appendChild(b);
+  });
+}
+function choosePreset(id) {
+  const s = settingsFor(cur());
+  const p = PRESETS.find(p => p.id === id);
+  s.preset = id;
+  if (p.grain != null) s.grain = p.grain;
+  if (id !== "none" && s.vignette === 0) s.vignette = 20;
+  changed(true);
+}
+function renderSliders() {
+  const box = $("sliders");
+  if (!box.childElementCount) {
+    SLIDERS.forEach(d => {
+      const row = document.createElement("div"); row.className = "row";
+      row.innerHTML = `<label for="sl_${d.key}"><span>${d.label}</span><output id="out_${d.key}"></output></label>
+        <input type="range" id="sl_${d.key}" min="${d.min}" max="${d.max}" step="${d.step || 1}">`;
+      box.appendChild(row);
+      const inp = row.querySelector("input");
+      inp.addEventListener("input", () => { settingsFor(cur())[d.key] = +inp.value; updateOutputs(); changed(false); });
+      inp.addEventListener("change", () => changed(true));
+      inp.addEventListener("dblclick", () => { settingsFor(cur())[d.key] = d.def; changed(true); });
+    });
+  }
+  const s = settingsFor(cur());
+  SLIDERS.forEach(d => { $("sl_" + d.key).value = s[d.key]; });
+  updateOutputs();
+}
+function updateOutputs() {
+  const s = settingsFor(cur());
+  SLIDERS.forEach(d => { const v = s[d.key];
+    $("out_" + d.key).textContent = d.key === "grainSize" ? v.toFixed(1) : (v > 0 && d.min < 0 ? "+" : "") + v + (d.unit || ""); });
+}
+function renderMyStyles() {
+  const box = $("myStyles"); box.innerHTML = "";
+  myStyles.forEach((st, i) => {
+    const b = document.createElement("button"); b.className = "chip";
+    b.innerHTML = `<span></span><b title="Borrar">×</b>`; b.firstChild.textContent = st.name;
+    b.onclick = e => {
+      if (e.target.tagName === "B") { myStyles.splice(i, 1); store("ra_mystyles", myStyles); renderMyStyles(); return; }
+      Object.assign(settingsFor(cur()), st.settings); changed(true);
+    };
+    box.appendChild(b);
+  });
+}
+let thumbTimer = null;
+function changed(full) {
+  if (state.sync) store("ra_settings", state.global);
+  scheduleRender();
+  clearTimeout(thumbTimer);
+  thumbTimer = setTimeout(() => { renderStrip(); if (full) { renderPresets(); renderSliders(); } }, full ? 0 : 250);
+}
+function refreshAll() { renderSliders(); renderPresets(); renderStrip(); scheduleRender(); }
+
+// ---------- Exportar ----------
+function setStatus(t) { $("status").textContent = t || ""; }
+function setProgress(f) { const p = $("progress"); p.style.display = f == null ? "none" : "block"; p.firstChild.style.width = ((f || 0) * 100) + "%"; }
+async function renderFull(img) {
+  const { im, url } = await loadImageFromFile(img.file);
+  URL.revokeObjectURL(url);
+  const maxSide = +$("sizeSel").value;
+  const c = scaledCanvas(im, maxSide);
+  const x = c.getContext("2d");
+  const d = x.getImageData(0, 0, c.width, c.height);
+  develop(d, settingsFor(img), img.id);
+  x.putImageData(d, 0, 0);
+  const blob = await new Promise(r => c.toBlob(r, "image/jpeg", +$("qualSel").value));
+  c.width = c.height = 0;
+  if (!blob) throw new Error("No se pudo generar la imagen (¿foto demasiado grande? prueba un tamaño menor)");
+  const p = PRESETS.find(p => p.id === settingsFor(img).preset) || PRESETS[0];
+  return { blob, name: `${img.name}_${p.id}.jpg` };
+}
+function uniqueNames(items) {
+  const seen = {};
+  return items.map(it => { let n = it.name, k = seen[n] || 0; seen[n] = k + 1;
+    if (k) n = n.replace(/\.jpg$/, `_${k + 1}.jpg`); return { ...it, name: n }; });
+}
+// Si la página está publicada en Claude, las descargas pasan por su capacidad "downloads"
+let dlApi = null;
+const inFrame = (() => { try { return window.top !== window; } catch (e) { return true; } })();
+if (window.claude && typeof window.claude.use === "function") {
+  window.claude.use("downloads").then(x => { dlApi = x; }).catch(() => {});
+}
+async function downloadBlob(blob, name) {
+  if (dlApi) {
+    try { await dlApi.save({ filename: name, data: blob }); return; }
+    catch (e) {
+      if (e && e.code === "declined") throw new Error("descarga cancelada");
+      if (e && e.code === "host_unavailable") throw new Error("esta app no puede guardar archivos; ábrela en el navegador");
+      throw new Error("no se pudo guardar (" + ((e && e.code) || "error") + ")");
+    }
+  }
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+const yieldUI = () => new Promise(r => setTimeout(r, 30));
+async function renderAll() {
+  const out = [], n = state.images.length;
+  setProgress(0);
+  for (let i = 0; i < n; i++) {
+    setStatus(`Revelando ${i + 1} de ${n}…`); await yieldUI();
+    out.push(await renderFull(state.images[i])); setProgress((i + 1) / n);
+  }
+  return uniqueNames(out);
+}
+let busy = false;
+async function guard(fn) {
+  if (busy) return; busy = true;
+  ["dlOneBtn","dlAllBtn","shareBtn"].forEach(id => $(id).disabled = true);
+  try { await fn(); } catch (e) { console.error(e); setStatus("Error: " + e.message); }
+  busy = false; setProgress(null);
+  ["dlOneBtn","dlAllBtn","shareBtn"].forEach(id => $(id).disabled = !state.images.length);
+}
+
+// ZIP mínimo (sin compresión: las JPG ya están comprimidas)
+const CRC_TABLE = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n;
+  for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(u8) { let c = 0xFFFFFFFF; for (let i = 0; i < u8.length; i++) c = CRC_TABLE[(c ^ u8[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+async function makeZip(items) {
+  const enc = new TextEncoder(), parts = [], central = [];
+  let offset = 0;
+  const now = new Date();
+  const dosTime = (now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1);
+  const dosDate = ((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
+  for (const it of items) {
+    const data = new Uint8Array(await it.blob.arrayBuffer()), name = enc.encode(it.name), crc = crc32(data);
+    const lh = new DataView(new ArrayBuffer(30));
+    lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true); lh.setUint16(8, 0, true);
+    lh.setUint16(10, dosTime, true); lh.setUint16(12, dosDate, true); lh.setUint32(14, crc, true);
+    lh.setUint32(18, data.length, true); lh.setUint32(22, data.length, true); lh.setUint16(26, name.length, true); lh.setUint16(28, 0, true);
+    parts.push(lh.buffer, name, data);
+    const ch = new DataView(new ArrayBuffer(46));
+    ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true);
+    ch.setUint16(10, 0, true); ch.setUint16(12, dosTime, true); ch.setUint16(14, dosDate, true); ch.setUint32(16, crc, true);
+    ch.setUint32(20, data.length, true); ch.setUint32(24, data.length, true); ch.setUint16(28, name.length, true);
+    ch.setUint32(42, offset, true);
+    central.push(ch.buffer, name);
+    offset += 30 + name.length + data.length;
+  }
+  const cdSize = central.reduce((a, p) => a + p.byteLength, 0);
+  const end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true); end.setUint16(8, items.length, true); end.setUint16(10, items.length, true);
+  end.setUint32(12, cdSize, true); end.setUint32(16, offset, true);
+  return new Blob([...parts, ...central, end.buffer], { type: "application/zip" });
+}
+
+// ---------- Eventos ----------
+$("addBtn").onclick = $("emptyAdd").onclick = () => $("fileInput").click();
+$("fileInput").onchange = e => { addFiles(e.target.files); e.target.value = ""; };
+const viewer = $("viewer");
+["dragenter","dragover"].forEach(ev => viewer.addEventListener(ev, e => { e.preventDefault(); viewer.classList.add("drag"); }));
+["dragleave","drop"].forEach(ev => viewer.addEventListener(ev, e => { e.preventDefault(); viewer.classList.remove("drag"); }));
+viewer.addEventListener("drop", e => addFiles(e.dataTransfer.files));
+const showOrig = v => { if (!cur() || state.showOriginal === v) return; state.showOriginal = v; renderView(); };
+$("view").addEventListener("pointerdown", () => showOrig(true));
+["pointerup","pointerleave","pointercancel"].forEach(ev => $("view").addEventListener(ev, () => showOrig(false)));
+$("view").addEventListener("contextmenu", e => e.preventDefault());
+document.addEventListener("keydown", e => {
+  if (e.target.tagName === "INPUT" || e.target.tagName === "SELECT") return;
+  if (e.key === "ArrowRight" && state.current < state.images.length - 1) { state.current++; refreshAll(); }
+  if (e.key === "ArrowLeft" && state.current > 0) { state.current--; refreshAll(); }
+});
+
+$("syncAll").onchange = e => {
+  state.sync = e.target.checked;
+  if (!state.sync) state.images.forEach(img => img.settings = { ...state.global });
+  else if (cur()) state.global = { ...cur().settings };
+  refreshAll();
+};
+$("applyAllBtn").onclick = () => {
+  const s = { ...settingsFor(cur()) };
+  state.global = { ...s }; state.images.forEach(img => img.settings = { ...s });
+  setStatus("Ajustes aplicados a " + state.images.length + " foto(s)"); refreshAll();
+};
+$("resetBtn").onclick = () => {
+  const s = settingsFor(cur()), keep = s.preset;
+  Object.assign(s, defaultSettings(keep)); changed(true);
+};
+$("saveStyleBtn").onclick = () => {
+  $("nameRow").classList.remove("hidden");
+  $("styleName").value = "Mi estilo " + (myStyles.length + 1);
+  $("styleName").focus(); $("styleName").select();
+};
+function saveStyle() {
+  const name = $("styleName").value.trim();
+  $("nameRow").classList.add("hidden");
+  if (!name) return;
+  myStyles.push({ name: name.slice(0, 30), settings: { ...settingsFor(cur()) } });
+  store("ra_mystyles", myStyles); renderMyStyles();
+}
+$("styleOk").onclick = saveStyle;
+$("styleName").addEventListener("keydown", e => { if (e.key === "Enter") saveStyle(); if (e.key === "Escape") $("nameRow").classList.add("hidden"); });
+$("dlOneBtn").onclick = () => guard(async () => {
+  setStatus("Revelando…"); setProgress(0.3); await yieldUI();
+  const r = await renderFull(cur()); setProgress(1); await downloadBlob(r.blob, r.name); setStatus("Listo: " + r.name);
+});
+$("dlAllBtn").onclick = () => guard(async () => {
+  const items = await renderAll();
+  if (items.length === 1) { await downloadBlob(items[0].blob, items[0].name); setStatus("Listo: " + items[0].name); return; }
+  setStatus("Armando el ZIP…"); await yieldUI();
+  const zip = await makeZip(items);
+  const d = new Date(), stamp = d.toISOString().slice(0, 10);
+  await downloadBlob(zip, `revelado_${stamp}.zip`);
+  setStatus(`Listo: ${items.length} fotos en revelado_${stamp}.zip`);
+});
+if (!inFrame && navigator.canShare && navigator.canShare({ files: [new File([""], "a.jpg", { type: "image/jpeg" })] })) {
+  $("shareBtn").classList.remove("hidden");
+  $("shareBtn").onclick = () => guard(async () => {
+    const items = await renderAll();
+    const files = items.map(it => new File([it.blob], it.name, { type: "image/jpeg" }));
+    setStatus("Abriendo menú para compartir…");
+    try { await navigator.share({ files }); setStatus("Compartidas " + files.length + " foto(s)"); }
+    catch (e) { setStatus(e.name === "AbortError" ? "Cancelado" : "No se pudo compartir: " + e.message); }
+  });
+}
+
+refreshAll();
+renderMyStyles();
+</script>
+</body>
+</html>
